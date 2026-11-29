@@ -20,9 +20,18 @@ import {
 import { Window } from '../layouts';
 import { Table } from '../components/Table';
 import { decodeHtmlEntities } from 'common/string';
+import { Component } from 'inferno';
+class MapMountNotifier extends Component {
+  componentDidMount() {
+    this.props.onMount?.();
+  }
+  render() {
+    return null;
+  }
+}
 
 export const HelmConsole = (_props, context) => {
-  const { data } = useBackend(context);
+  const { act, data } = useBackend(context);
   const { mapRef, isViewer } = data;
   return (
     <Window width={1130} height={700}>
@@ -44,6 +53,7 @@ export const HelmConsole = (_props, context) => {
                 type: 'map',
               }}
             />
+            <MapMountNotifier onMount={() => act('map_mounted')} />
           </Stack.Item>
           <Stack.Item width="230px" overflowX="auto">
             {!!data.docked && (
@@ -77,15 +87,13 @@ const SharedContent = (_props, context) => {
           />
         }
         buttons={
-          <>
-            <Button
+          <Button
               tooltip="Refresh Ship Stats"
               tooltipPosition="left"
               icon="sync"
               disabled={isViewer}
               onClick={() => act('reload_ship')}
             />
-          </>
         }
       >
         <LabeledList>
@@ -126,7 +134,7 @@ const SharedContent = (_props, context) => {
           )}
         </LabeledList>
       </Section>
-      <Section title="Radar" 
+      <Section title="Radar"
         buttons={
           <>
             <Button // [CELADON-ADD] - Signal S.O.S - mod_celadon\wideband\code\signal.dm
@@ -319,7 +327,7 @@ const ShipContent = (_props, context) => {
                 <Table.Cell collapsing>
                   <Button
                     content={
-                      engine.name.len < 14
+                      engine.name.length < 14
                         ? engine.name
                         : engine.name.slice(0, 10) + '...'
                     }

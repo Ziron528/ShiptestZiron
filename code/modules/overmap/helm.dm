@@ -172,6 +172,7 @@
 
 	ui = SStgui.try_update_ui(user, src, ui)
 	if(!ui)
+		var/first_open = FALSE
 		var/user_ref = REF(user)
 		var/is_living = isliving(user)
 		// Ghosts shouldn't count towards concurrent users, which produces
@@ -184,6 +185,8 @@
 			use_power(active_power_usage)
 		// Register map objects
 		if(current_ship)
+			// first registration of this map for this client: the client measures the map control with stale bounds
+			first_open = !(current_ship.token.map_name in user.client.screen_maps)
 			user.client.register_map_obj(current_ship.token.cam_screen)
 			user.client.register_map_obj(current_ship.token.cam_plane_master)
 			user.client.register_map_obj(current_ship.token.cam_background)
@@ -192,6 +195,11 @@
 		// Open UI
 		ui = new(user, src, "HelmConsole", name)
 		ui.open()
+		if(first_open)
+			user.client.pending_map_nudge = TRUE
+
+/client/var/pending_map_nudge = FALSE
+
 
 /obj/machinery/computer/helm/ui_data(mob/user)
 	. = list()
@@ -321,6 +329,11 @@
 
 /obj/machinery/computer/helm/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	. = ..()
+	if(action == "map_mounted")
+		if(usr.client?.pending_map_nudge && current_ship?.token)
+			usr.client.pending_map_nudge = FALSE
+			current_ship.token.force_screen_refresh()
+		return TRUE
 	if(.)
 		return
 	if(viewer)

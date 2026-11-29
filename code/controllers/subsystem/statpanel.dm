@@ -300,6 +300,9 @@ SUBSYSTEM_DEF(statpanels)
 	var/client/parent
 	/// Are we currently tracking a turf?
 	var/actively_tracking = FALSE
+	/// turf whose Entered/Exited we listen to
+	var/turf/tracked_turf
+	var/refresh_queued = FALSE
 
 /datum/object_window_info/New(client/parent)
 	. = ..()
@@ -351,9 +354,16 @@ SUBSYSTEM_DEF(statpanels)
 	)
 	AddComponent(/datum/component/connect_mob_behalf, parent, connections)
 	actively_tracking = TRUE
+	var/turf/listed = parent.mob?.listed_turf
+	if(listed)
+		tracked_turf = listed
+		RegisterSignal(listed, list(COMSIG_ATOM_ENTERED, COMSIG_ATOM_EXITED), PROC_REF(on_listed_turf_changed))
 
 /datum/object_window_info/proc/stop_turf_tracking()
 	qdel(GetComponent(/datum/component/connect_mob_behalf))
+	if(tracked_turf)
+		UnregisterSignal(tracked_turf, list(COMSIG_ATOM_ENTERED, COMSIG_ATOM_EXITED))
+		tracked_turf = null
 	actively_tracking = FALSE
 
 /datum/object_window_info/proc/on_mob_move(mob/source)
@@ -386,3 +396,20 @@ SUBSYSTEM_DEF(statpanels)
 	else
 		client.stat_panel.send_message("remove_listedturf")
 		client.obj_window.stop_turf_tracking()
+
+
+/datum/object_window_info/proc/on_listed_turf_changed(datum/source)
+	SIGNAL_HANDLER
+	if(refresh_queued)
+		return
+	refresh_queued = TRUE
+	addtimer(CALLBACK(src, PROC_REF(do_listed_turf_refresh)), 1)
+
+/datum/object_window_info/proc/do_listed_turf_refresh()
+	refresh_queued = FALSE
+	var/mob/target_mob = parent?.mob
+	if(QDELETED(src) || !target_mob?.listed_turf)
+		return
+	if(parent.stat_tab != target_mob.listed_turf.name)
+		return
+	SSstatpanels.set_turf_examine_tab(parent, target_mob)

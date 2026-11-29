@@ -75,6 +75,7 @@ function createStatusTab(name) {
 	menu.appendChild(B);
 	SendTabToByond(name);
 	under_menu.style.height = menu.clientHeight + 'px';
+	B.className = (name == current_tab) ? "button active" : "button";
 }
 
 function removeStatusTab(name) {
@@ -243,6 +244,7 @@ function tab_change(tab) {
 	if (document.getElementById(current_tab))
 		document.getElementById(current_tab).className = "button"; // disable active on last button
 	current_tab = tab;
+	try { localStorage.setItem('sb_tab', tab); } catch (e) {}
 	set_byond_tab(tab);
 	if (document.getElementById(tab))
 		document.getElementById(tab).className = "button active"; // make current button active
@@ -421,20 +423,17 @@ function remove_interviews() {
 }
 
 function iconError(e) {
-	if(current_tab != turfname) {
+	if (current_tab != turfname) {
 		return;
 	}
 	setTimeout(function () {
 		var node = e.target;
-		var current_attempts = Number(node.getAttribute("data-attempts")) || 0
+		var current_attempts = Number(node.getAttribute("data-attempts")) || 0;
 		if (current_attempts > imageRetryLimit) {
 			return;
 		}
-		var src = node.src;
-		node.src = null;
-		node.src = src + '#' + current_attempts;
-		node.setAttribute("data-attempts", current_attempts + 1)
-		draw_listedturf();
+		node.setAttribute("data-attempts", current_attempts + 1);
+		node.src = node.src.split('#')[0] + '#' + current_attempts;
 	}, imageRetryDelay);
 }
 
@@ -708,6 +707,7 @@ function draw_verbs(cat) {
 }
 
 function set_theme(which) {
+	try { localStorage.setItem('sb_theme', which); } catch (e) {}
 	if (which == "light") {
 		document.body.className = "";
 		set_style_sheet("browserOutput_white");
@@ -796,6 +796,10 @@ function init_spells() {
 
 document.addEventListener("mouseup", restoreFocus);
 document.addEventListener("keyup", restoreFocus);
+try {
+	var saved_theme = localStorage.getItem('sb_theme');
+	if (saved_theme) set_theme(saved_theme);
+} catch (e) {}
 
 if (!current_tab) {
 	addPermanentTab("Status");
@@ -857,6 +861,12 @@ Byond.subscribeTo('init_verbs', function (payload) {
 			draw_verbs(current_tab);
 		}
 	}
+	try {
+	var saved_tab = localStorage.getItem('sb_tab');
+	if (saved_tab && saved_tab != current_tab && verb_tabs.includes(saved_tab)) {
+		tab_change(saved_tab);
+	}
+} catch (e) {}
 	SendTabsToByond();
 });
 
