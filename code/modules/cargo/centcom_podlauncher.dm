@@ -55,6 +55,10 @@
 	var/atom/movable/screen/map_view/cam_screen
 	var/list/cam_plane_masters
 	var/atom/movable/screen/background/cam_background
+
+	/// Temporary +1 to the background rect; forces clients to re-measure the map control
+	var/view_nudge = 0
+
 	var/tabIndex = 1
 	var/renderLighting = FALSE
 
@@ -127,6 +131,8 @@
 		ui = new(user, src, "CentcomPodLauncher")
 		ui.open()
 		refreshView()
+		addtimer(CALLBACK(src, PROC_REF(force_view_refresh)), 15)
+
 
 /datum/centcom_podlauncher/ui_static_data(mob/user)
 	var/list/data = list()
@@ -536,7 +542,20 @@
 
 	cam_screen.vis_contents = visible_turfs
 	cam_background.icon_state = "clear"
-	cam_background.fill_rect(1, 1, size_x, size_y)
+	cam_background.fill_rect(1, 1, size_x + view_nudge, size_y + view_nudge)
+
+/datum/centcom_podlauncher/proc/force_view_refresh()
+	if(QDELETED(src) || !cam_background)
+		return
+	view_nudge = 1
+	refreshView()
+	addtimer(CALLBACK(src, PROC_REF(finish_view_nudge)), 2)
+
+/datum/centcom_podlauncher/proc/finish_view_nudge()
+	if(QDELETED(src) || !cam_background)
+		return
+	view_nudge = 0
+	refreshView()
 
 /datum/centcom_podlauncher/proc/updateCursor(forceClear = FALSE) //Update the mouse of the user
 	if (!holder) //Can't update the mouse icon if the client doesnt exist!
