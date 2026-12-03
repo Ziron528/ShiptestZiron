@@ -148,8 +148,8 @@ GLOBAL_LIST_INIT(meteorsC, list(/obj/effect/meteor/dust)) //for space dust event
 				if(EXPLODE_LIGHT)
 					SSexplosions.lowobj += A
 
-	//then, ram the turf if it still exists
-	if(T)
+	//then, ram the turf if it still exists. Empty space is skipped: ex_act on it does nothing useful and stalls the server for seconds
+	if(T && !isspaceturf(T))
 		switch(hitpwr)
 			if(EXPLODE_DEVASTATE)
 				SSexplosions.highturf += T
