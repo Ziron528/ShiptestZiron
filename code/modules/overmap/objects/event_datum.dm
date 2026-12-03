@@ -344,24 +344,25 @@
 
 // [CELADON-EDIT]- DANGER_STORM
 /datum/overmap/event/electric/affect_ship(datum/overmap/ship/controlled/S)
+	if(!COOLDOWN_FINISHED(S, event_cooldown))
+		return
 	if(!(locate(S) in get_nearby_overmap_objects()))
 		return
 	var/datum/virtual_level/ship_vlevel = S.shuttle_port.get_virtual_level()
 	var/turf/source = ship_vlevel.get_side_turf(pick(GLOB.cardinals))
 
 	var/zap_strike = rand(min_zap_strike, max_zap_strike)
-	for(var/i = 1 to zap_strike)
-		if(!(locate(S) in get_nearby_overmap_objects()))
-			return
+	COOLDOWN_START(S, event_cooldown, (zap_strike + 1) SECONDS)
+	for(var/i in 1 to zap_strike)
+		addtimer(CALLBACK(src, PROC_REF(do_zap), S, source), (i - 1) SECONDS)
 
-		tesla_zap(source, 32, rand(min_damage, max_damage) * 100, zap_flag)
-
-		for(var/mob/poor_crew as anything in GLOB.player_list)
-			if(S.shuttle_port.is_in_shuttle_bounds(poor_crew))
-				poor_crew.playsound_local(poor_crew, THUNDER_SOUND, rand(min_damage, max_damage))
-
-		if(i < zap_strike)
-			sleep(1 SECONDS)
+/datum/overmap/event/electric/proc/do_zap(datum/overmap/ship/controlled/S, turf/source)
+	if(QDELETED(S) || !(locate(S) in get_nearby_overmap_objects()))
+		return
+	tesla_zap(source, 32, rand(min_damage, max_damage) * 100, zap_flag)
+	for(var/mob/poor_crew as anything in GLOB.player_list)
+		if(S.shuttle_port.is_in_shuttle_bounds(poor_crew))
+			poor_crew.playsound_local(poor_crew, THUNDER_SOUND, rand(min_damage, max_damage))
 // [/CELADON-EDIT]
 
 
