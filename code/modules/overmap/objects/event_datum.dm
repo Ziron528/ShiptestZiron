@@ -490,6 +490,15 @@
 		other_wormhole = new(null, current_overmap, set_lifespan, src) //Create a new wormhole at a random location
 	alter_token_appearance()
 
+/datum/overmap/event/wormhole/Destroy(force)
+	var/datum/overmap/event/wormhole/partner = other_wormhole
+	other_wormhole = null
+	if(partner)
+		partner.other_wormhole = null
+		if(!QDELETED(partner))
+			qdel(partner)
+	return ..()
+
 /datum/overmap/event/wormhole/alter_token_appearance()
 	token.color = "#6d80c7"
 	token.light_color = "#6d80c7"
