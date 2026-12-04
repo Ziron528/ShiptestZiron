@@ -143,7 +143,7 @@ evil 'code' that sets off the above procs. mappers beware!
 		if(!nearby_client)
 			no_effect = TRUE
 	if(!start && on && !no_effect)
-		do_random_effect()
+		INVOKE_ASYNC(src, PROC_REF(do_random_effect))
 	var/delay = rand(random_min, random_max)
 	addtimer(CALLBACK(src, PROC_REF(random_effect)), delay, TIMER_UNIQUE | TIMER_NO_HASH_WAIT)
 
