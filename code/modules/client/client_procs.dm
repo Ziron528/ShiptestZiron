@@ -478,6 +478,15 @@ GLOBAL_LIST_INIT(blacklisted_builds, list(
 //DISCONNECT//
 //////////////
 
+/client/verb/dbg_chat_state()
+	set name = "Dbg Chat State"
+	var/list/info = list()
+	info["browseroutput"] = winget(src, "browseroutput", "size;pos;is-visible;is-disabled")
+	info["output"] = winget(src, "output", "size;pos;is-visible;is-disabled")
+	info["outputwindow"] = winget(src, "outputwindow", "size")
+	info["ready"] = tgui_panel?.is_ready()
+	alert(src, json_encode(info), "Chat state")
+
 /client/Del()
 	if(!gc_destroyed)
 		Destroy() //Clean up signals and timers.

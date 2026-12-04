@@ -47,11 +47,27 @@ const saveChatToStorage = async (store) => {
   storage.set('chat-messages', messages);
 };
 
-const loadChatFromStorage = async (store) => {
-  const [state, messages] = await Promise.all([
-    storage.get('chat-state'),
-    storage.get('chat-messages'),
+const withTimeout = (promise, ms) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('storage timeout')), ms);
+    }),
   ]);
+
+const loadChatFromStorage = async (store) => {
+  let state;
+  let messages;
+  try {
+    [state, messages] = await withTimeout(
+      Promise.all([storage.get('chat-state'), storage.get('chat-messages')]),
+      3000
+    );
+  } catch (err) {
+    // storage is unavailable: start with defaults instead of leaving the chat unloaded
+    store.dispatch(loadChat());
+    return;
+  }
   // Discard incompatible versions
   if (state && state.version <= 4) {
     store.dispatch(loadChat());

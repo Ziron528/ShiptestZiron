@@ -105,6 +105,9 @@ class IndexedDbBackend {
       req.onerror = () => {
         reject(new Error('Failed to open IDB: ' + req.error));
       };
+      req.onblocked = () => {
+        reject(new Error('IDB open blocked'));
+      };
     });
   }
 
@@ -160,9 +163,19 @@ class StorageProxy {
       if (testIndexedDb()) {
         try {
           const backend = new IndexedDbBackend();
-          await backend.dbPromise;
+          // IDB open can hang forever (never fires success/error); do not block the whole panel on it
+          await Promise.race([
+            backend.dbPromise,
+            new Promise((_, reject) => {
+              setTimeout(() => reject(new Error('IDB open timeout')), 2000);
+            }),
+          ]);
           return backend;
-        } catch {}
+          } catch {
+          if (typeof Byond !== 'undefined') {
+            Byond.sendMessage('storageFallback', { reason: 'idb-failed' });
+          }
+        }
       }
       if (testLocalStorage()) {
         return new LocalStorageBackend();

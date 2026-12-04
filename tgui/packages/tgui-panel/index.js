@@ -74,6 +74,7 @@ const setupApp = () => {
   // Dispatch incoming messages as store actions
   Byond.subscribe((type, payload) => store.dispatch({ type, payload }));
 
+/*
   // Unhide the panel
   Byond.winset('output', {
     'is-visible': false,
@@ -84,11 +85,17 @@ const setupApp = () => {
     'pos': '0x0',
     'size': '0x0',
   });
-
-  // Resize the panel to match the non-browser output
+*/
+  // Read the size while the old output is still visible, then swap panels
   Byond.winget('output').then((output) => {
     Byond.winset('browseroutput', {
+      'is-visible': true,
+      'is-disabled': false,
+      'pos': '0x0',
       'size': output.size,
+    });
+    Byond.winset('output', {
+      'is-visible': false,
     });
   });
 

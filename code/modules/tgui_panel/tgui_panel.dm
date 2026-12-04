@@ -13,6 +13,8 @@
 	var/broken = FALSE
 	var/initialized_at
 
+	var/initialize_attempts = 0
+
 /datum/tgui_panel/New(client/client, id)
 	src.client = client
 	window = new(client, id)
@@ -59,9 +61,14 @@
  * Called when initialization has timed out.
  */
 /datum/tgui_panel/proc/on_initialize_timed_out()
-	// Currently does nothing but sending a message to old chat.
+	if(!client || QDELETED(client) || window.is_ready())
+		return
+	if(initialize_attempts < 3)
+		initialize_attempts++
+		winset(client, "browseroutput", "is-disabled=0;is-visible=1")
+		initialize(force = TRUE)
+		return
 	SEND_TEXT(client, "<span class=\"userdanger\">Failed to load fancy chat, reverting to old chat. Certain features won't work.</span>")
-
 /**
  * private
  *
@@ -69,6 +76,7 @@
  */
 /datum/tgui_panel/proc/on_message(type, payload)
 	if(type == "ready")
+		initialize_attempts = 0
 		broken = FALSE
 		window.send_message("update", list(
 			"config" = list(
@@ -89,6 +97,9 @@
 		return TRUE
 	if(type == "telemetry")
 		analyze_telemetry(payload)
+		return TRUE
+	if(type == "storageFallback")
+		log_tgui(client, "storage fallback: [payload["reason"]]", context = "tgui_panel")
 		return TRUE
 
 /**
