@@ -485,7 +485,7 @@ GLOBAL_LIST_INIT(blacklisted_builds, list(
 	info["output"] = winget(src, "output", "size;pos;is-visible;is-disabled")
 	info["outputwindow"] = winget(src, "outputwindow", "size")
 	info["ready"] = tgui_panel?.is_ready()
-	alert(src, json_encode(info), "Chat state")
+	to_chat(src, json_encode(info))
 
 /client/Del()
 	if(!gc_destroyed)
