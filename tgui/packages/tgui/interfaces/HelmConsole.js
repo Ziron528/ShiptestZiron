@@ -2,7 +2,9 @@
  * @changes 2026 KOCMOHABT (https://github.com/CeladonSS13/Shiptest/pull/2647)
  * @TDLR From anything changes, see History in GIT and PR.
  */
-import { useBackend } from '../backend';
+import { Component } from 'inferno';
+import { storage } from 'common/storage';
+import { useBackend, useLocalState } from '../backend';
 import {
   Button,
   ByondUi,
@@ -20,7 +22,6 @@ import {
 import { Window } from '../layouts';
 import { Table } from '../components/Table';
 import { decodeHtmlEntities } from 'common/string';
-import { Component } from 'inferno';
 class MapMountNotifier extends Component {
   componentDidMount() {
     this.props.onMount?.();
@@ -386,6 +387,105 @@ const ShipContent = (_props, context) => {
 };
 
 // Arrow directional controls
+const KEYBIND_STORAGE_KEY = 'helm-keybinds-v1';
+
+// action id -> physical key (KeyboardEvent.code, layout independent)
+const DEFAULT_KEYBINDS = {
+  forward: 'KeyW',
+  back: 'KeyS',
+  rotate_left: 'KeyA',
+  rotate_right: 'KeyD',
+  stop: 'Space',
+};
+
+const ACTION_LABELS = {
+  forward: 'Forward',
+  back: 'Back',
+  rotate_left: 'Rotate L',
+  rotate_right: 'Rotate R',
+  stop: 'Stop',
+};
+
+const keyLabel = (code) => {
+  if (!code) return '-';
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.startsWith('Numpad')) return 'Num ' + code.slice(6);
+  const names = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right' };
+  return names[code] || code;
+};
+
+const isTypingTarget = (target) =>
+  !!target &&
+  (target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.isContentEditable);
+
+/**
+ * Invisible component: captures keys before tgui passes them to BYOND.
+ */
+class HelmKeys extends Component {
+  constructor(props) {
+    super(props);
+    this.handleKey = this.handleKey.bind(this);
+  }
+
+  componentDidMount() {
+    window.addEventListener('keydown', this.handleKey, true);
+    window.addEventListener('keyup', this.handleKey, true);
+    // Saved bindings; defaults stay in place if storage is unavailable
+    storage
+      .get(KEYBIND_STORAGE_KEY)
+      .then((saved) => {
+        if (saved && typeof saved === 'object' && saved.bindings) {
+          this.props.onLoad(saved);
+        }
+      })
+      .catch(() => {});
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('keydown', this.handleKey, true);
+    window.removeEventListener('keyup', this.handleKey, true);
+  }
+
+  handleKey(e) {
+    const { enabled, bindings, listening } = this.props;
+    if (e.isComposing || isTypingTarget(e.target)) {
+      return;
+    }
+    const isDown = e.type === 'keydown';
+    // Rebinding mode: the next key press becomes the new binding
+    if (listening) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!isDown || e.repeat) return;
+      if (e.code === 'Escape') {
+        this.props.onCancel();
+      } else if (!/^(Shift|Control|Alt|Meta|Tab)/.test(e.code)) {
+        this.props.onBind(listening, e.code);
+      }
+      return;
+    }
+    if (!enabled || e.ctrlKey || e.altKey || e.metaKey) {
+      return;
+    }
+    const actionId = Object.keys(bindings).find((id) => bindings[id] === e.code);
+    if (!actionId) {
+      return;
+    }
+    // Keep the key away from BYOND (WASD would walk the pilot) and from focused buttons
+    e.preventDefault();
+    e.stopPropagation();
+    if (isDown && !e.repeat) {
+      this.props.onAction(actionId);
+    }
+  }
+
+  render() {
+    return null;
+  }
+}
 const ShipControlContent = (_props, context) => {
   const { act, data } = useBackend(context);
   const {
@@ -411,11 +511,70 @@ const ShipControlContent = (_props, context) => {
     southwest: 2 + 8,
     stop: -1,
   };
+    const [kbEnabled, setKbEnabled] = useLocalState(context, 'kbEnabled', false);
+  const [kbBindings, setKbBindings] = useLocalState(context, 'kbBindings', DEFAULT_KEYBINDS);
+  const [kbListening, setKbListening] = useLocalState(context, 'kbListening', null);
+  const [kbDialog, setKbDialog] = useLocalState(context, 'kbDialog', false);
+
+  const saveKeys = (enabled, bindings) => {
+    storage.set(KEYBIND_STORAGE_KEY, { enabled, bindings }).catch(() => {});
+  };
+  const doAction = (id) => {
+    if (!flyable) return;
+    if (id === 'forward') act('change_heading', { dir: DIRECTIONS.north });
+    if (id === 'back') act('change_heading', { dir: DIRECTIONS.south });
+    if (id === 'rotate_left') act('rotate_left');
+    if (id === 'rotate_right') act('rotate_right');
+    if (id === 'stop' && !(burnDirection === 0 && !speed)) act('stop');
+  };
+  const bindKey = (id, code) => {
+    const next = { ...kbBindings };
+    for (const other of Object.keys(next)) {
+      if (next[other] === code) next[other] = next[id]; // swap on conflict
+    }
+    next[id] = code;
+    setKbBindings(next);
+    setKbListening(null);
+    saveKeys(kbEnabled, next);
+  };
   return (
+  <>
+    <HelmKeys
+      enabled={kbEnabled}
+      bindings={kbBindings}
+      listening={kbListening}
+      onAction={doAction}
+      onBind={bindKey}
+      onCancel={() => setKbListening(null)}
+      onLoad={(saved) => {
+        setKbBindings({ ...DEFAULT_KEYBINDS, ...saved.bindings });
+        setKbEnabled(!!saved.enabled);
+      }}
+    />
     <Section
       title="Navigation"
       buttons={
         <>
+          <Button
+            tooltip={kbEnabled ? 'Keyboard control: ON' : 'Keyboard control: OFF'}
+            tooltipPosition="left"
+            icon="keyboard"
+            selected={kbEnabled}
+            onClick={() => {
+              setKbEnabled(!kbEnabled);
+              saveKeys(!kbEnabled, kbBindings);
+            }}
+          />
+          <Button
+            tooltip="Rebind keys"
+            tooltipPosition="left"
+            icon="cog"
+            selected={kbDialog}
+            onClick={() => {
+              setKbDialog(!kbDialog);
+              setKbListening(null);
+            }}
+          />
           <Button
             tooltip="Undock"
             tooltipPosition="left"
@@ -445,6 +604,39 @@ const ShipControlContent = (_props, context) => {
         </>
       }
     >
+      {!!kbDialog && (
+        <Section
+          level={2}
+          title="Key bindings"
+          buttons={
+            <Button
+              icon="undo"
+              content="Reset"
+              onClick={() => {
+                setKbBindings(DEFAULT_KEYBINDS);
+                setKbListening(null);
+                saveKeys(kbEnabled, DEFAULT_KEYBINDS);
+              }}
+            />
+          }>
+          <LabeledList>
+            {Object.keys(ACTION_LABELS).map((id) => (
+              <LabeledList.Item key={id} label={ACTION_LABELS[id]}>
+                <Button
+                  fluid
+                  selected={kbListening === id}
+                  content={
+                    kbListening === id
+                      ? 'Press a key (Esc: cancel)'
+                      : keyLabel(kbBindings[id])
+                  }
+                  onClick={() => setKbListening(kbListening === id ? null : id)}
+                />
+              </LabeledList.Item>
+            ))}
+          </LabeledList>
+        </Section>
+      )}
       <LabeledControls>
         <LabeledControls.Item label="Direction" width={'100%'}>
           <Table collapsing>
@@ -557,5 +749,7 @@ const ShipControlContent = (_props, context) => {
         </LabeledControls.Item>
       </LabeledControls>
     </Section>
+  </>
   );
+
 };
