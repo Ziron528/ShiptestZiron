@@ -1,7 +1,6 @@
 //
 //	FixChat2, ускоренная версия FixChat => code\modules\tgui_panel\external.dm
 //
-/*
 /client/verb/fix_tgui_panel_2()
 	set name = "Fix chat"
 	set category = "Special Verbs"
@@ -22,4 +21,4 @@
 	sleep(1)
 	winset(src, "output", "is-disabled=1&is-visible=0")
 	winset(src, "browseroutput", "is-disabled=0;is-visible=1")
-*/
+

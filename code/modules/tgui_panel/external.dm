@@ -9,7 +9,7 @@
  * tgui panel / chat troubleshooting verb
  */
 /client/verb/fix_tgui_panel()
-	set name = "Fix chat"
+	set name = "Fix chat New"
 	set category = "Special Verbs"
 	set waitfor = FALSE
 	log_tgui(src, "Started fixing.", context = "verb/fix_tgui_panel")
