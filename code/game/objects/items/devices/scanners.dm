@@ -113,6 +113,13 @@ GENE SCANNER
 		if(SCANMODE_SURGICAL)
 			to_chat(user, span_notice("You switch the health analyzer to report surgical status."))
 
+/obj/item/healthanalyzer/pre_attack(atom/A, mob/living/user, params)
+	// Scan before the target's attackby(): a surgery on the selected zone would otherwise swallow the click
+	if(isliving(A))
+		afterattack(A, user, TRUE, params)
+		return TRUE
+	return ..()
+
 /obj/item/healthanalyzer/afterattack(mob/living/target, mob/user, proximity)
 	. = ..()
 	if (!proximity)
