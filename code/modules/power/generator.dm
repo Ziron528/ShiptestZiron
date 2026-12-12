@@ -101,8 +101,6 @@
 		update_appearance()
 
 
-	src.updateDialog()
-
 /obj/machinery/power/generator/process(seconds_per_tick)
 	//Setting this number higher just makes the change in power output slower, it doesnt actualy reduce power output cause **math**
 	var/power_output = round(lastgen / 10)
